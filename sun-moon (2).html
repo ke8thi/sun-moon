@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Suryudu, Chandamama &amp; Puvvulu 🌸</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Jost:wght@300;500&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;font:300 1rem/1.5 Jost,system-ui,sans-serif;color:#fdf6e9}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 10px #0a061877}
+button{font:500 .95rem Jost,sans-serif;letter-spacing:.04em;border:1px solid #f3d8a077;border-radius:40px;padding:10px 20px;min-height:46px;cursor:pointer;white-space:nowrap;color:#fdf6e9;background:#140f2a88;backdrop-filter:blur(14px);transition:box-shadow .4s,background .4s}
+button:hover,button:focus-visible{box-shadow:0 0 28px #f3d8a0aa;background:#3a2a55cc}
+#msg{position:fixed;top:72px;left:50%;translate:-50%;width:min(90vw,480px);padding:16px 24px;border-radius:4px;border-top:1px solid #f3d8a0;border-bottom:1px solid #f3d8a0;background:linear-gradient(90deg,transparent,#140f2acc 18% 82%,transparent);text-align:center;font:italic 500 1.3rem/1.4 'Cormorant Garamond',Georgia,serif}
+#msg:empty{display:none}
+.pop{animation:rise .9s ease-out}
+#music{position:fixed;top:14px;right:14px}
+#bar{position:fixed;bottom:14px;left:50%;translate:-50%;width:max-content;max-width:96vw;display:flex;gap:10px;align-items:center;padding:8px;border-radius:50px;background:#140f2a88;border:1px solid #ffffff22;backdrop-filter:blur(16px)}
+#bar label{display:flex;gap:8px;align-items:center;padding:0 8px}
+#time{appearance:none;width:min(34vw,200px);height:4px;border-radius:4px;background:linear-gradient(90deg,#ffd978,#f2808f,#5b5bd6)}
+#time::-webkit-slider-thumb{appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 0 14px 4px #f3d8a0}
+.secret,.star{position:fixed;translate:-50% -50%;width:56px;height:56px;padding:0;border:0;backdrop-filter:none;background:none center/contain no-repeat}
+.secret{animation:glow 2.4s ease-in-out infinite}
+.star{font-size:1.9rem;color:#fff2c4;text-shadow:0 0 14px #ffd86b}
+#intro{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px;padding:24px;text-align:center;background:radial-gradient(circle,#140f2a99,#0a0618ee);transition:opacity 1.4s,visibility 1.4s;z-index:5}
+#intro.gone{opacity:0;visibility:hidden}
+h1{font:500 clamp(2.6rem,10vw,5.5rem)/1.05 'Cormorant Garamond',Georgia,serif;background:linear-gradient(100deg,#fff 20%,#f3d8a0 45%,#f7a1b5 65%,#fff 85%) 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite}
+#enter{padding:14px 34px}
+@keyframes shine{to{background-position:-250% 0}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes glow{50%{filter:drop-shadow(0 0 16px #fff0b8);transform:scale(1.12)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<canvas id="c" aria-label="Sun, moon and flower garden. Tap to plant flowers."></canvas>
+<p id="msg" role="status"></p>
+<button id="music">🎵 Music</button>
+<div id="extras"></div>
+<div id="intro"><h1>Suryudu &amp;<br>Chandamama</h1><p>Rendu kalisina roju, puvvulanni pootayi.</p><button id="enter">Enter the garden</button></div>
+<div id="bar"><label>☀️<input id="time" type="range" min="0" max="1" step=".01" value="0" aria-label="Day to night">🌙</label><button id="eclipse">Grahanam ✨</button></div>
+<script>
+'use strict';
+// ===== EDIT THE MESSAGES HERE =====
+const TEXT = {
+  hello: 'Vachesava! 😄 Ee puvvulanni neekosame... water bill matram nuvve kattali.',
+  day: 'Abba em enda! ☀️ Nee sunglasses ekkada pettav hero?',
+  night: 'Chandamama vachesadu... inka phone chusthunnava? Paduko! 🌙',
+  eclipse: 'Grahanam! 😱 Ippudu em tinakoodadu anta... kani Maggi ok kada? 🍜',
+  stars: 'Wah! Chukkalu kalapadam lo neeku PhD ivvali 🌟',
+  pond: ['Raallu veyyaku, chepalu complaint isthayi 🐟', 'Pond lo mohham chusukunnava? Puvvulu bhayapaddayi 😂'],
+  plant: ['Inko puvvu! Nuvvu full farmer aipoyav 🌱', 'Ee puvvu ki nee peru pettam... kani idi neekanna cute 😜', 'Inthala puvvulu! Pelli mandapam plan aa? 💐'],
+  secrets: ['Reply ivvadaniki 3 working days teesukune VIP meere kada? 🙄', '"5 nimishallo vasthunna" ante inka snanam kuda cheyyaledu ani ardham 😂', 'Diet repati nunchi... aa repu inka raledu 🍗', 'Nuvvu navvithe baguntav. Kani free ga kadu, chai ippinchu ☕']
+};
+const $ = s => document.querySelector(s), R = Math.random, pick = a => a[Math.floor(R() * a.length)];
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cv = $('#c'), g = cv.getContext('2d');
+const COLORS = ['#ff6fa5','#ffb703','#c77dff','#ff7b54','#ffffff','#ff4d6d'];
+let W, H, t = 0, goal = 0, ecl = 0, eclUntil = 0, mood = 'day', drag = false, linked = 0;
+let flowers = [], ripples = [], mouse = null;
+const petals = Array.from({length: calm ? 0 : 42}, () => ({x:R(), y:R(), vx:0, vy:0, s:3 + R() * 4, c:pick(COLORS)}));
+const flies = Array.from({length: 35}, () => ({x:R(), y:.3 + R() * .5, p:R() * 7}));
+const bees = Array.from({length: 6}, () => ({x:R(), y:R() * .6, tx:R(), ty:.65}));
+const stars = Array.from({length: 120}, () => [R(), R() * .55, R() * 1.8]);
+
+const say = s => { const m = $('#msg'); m.textContent = s; m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); };
+const mix = (a, b, k) => 'rgb(' + a.map((v, i) => v + (b[i] - v) * k) + ')';
+function disc(x, y, r, c, blur) { g.shadowColor = c; g.shadowBlur = blur || 0; g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.shadowBlur = 0; }
+function oval(x, y, rx, ry, a, c) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, a, 0, 7); g.fill(); }
+function sprite(n, inner, outer, core, lotus) {
+  const c = document.createElement('canvas'); c.width = c.height = 160;
+  const x = c.getContext('2d'); x.translate(80, lotus ? 112 : 80);
+  const petal = (a, L, w) => {
+    x.save(); x.rotate(a);
+    const gr = x.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, inner); gr.addColorStop(1, outer);
+    x.fillStyle = gr; x.shadowColor = '#3005'; x.shadowBlur = 7;
+    x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(L * .3, -w, L * .8, -w, L, 0); x.bezierCurveTo(L * .8, w, L * .3, w, 0, 0); x.fill();
+    x.strokeStyle = '#ffffff55'; x.beginPath(); x.moveTo(8, 0); x.lineTo(L * .7, 0); x.stroke(); x.restore();
+  };
+  if (lotus) { for (const d of [-80,80,-54,54,-28,28,0]) petal((d - 90) / 57.3, 92 - Math.abs(d) * .25, 24); return c; }
+  for (let i = 0; i < n; i++) petal(i / n * 6.283, 76, 190 / n);
+  for (let i = 0; i < n; i++) petal((i + .5) / n * 6.283, 52, 150 / n);
+  x.shadowBlur = 0; disc2(x, 0, 0, core, '#8a4b10');
+  for (let i = 1; i < 60; i++) { const a = i * 2.4, r = Math.sqrt(i / 60) * core; disc2(x, Math.cos(a) * r, Math.sin(a) * r, 1.8, i % 2 ? '#ffd978' : '#4a2408'); }
+  return c;
+}
+function disc2(x, a, b, r, c) { x.fillStyle = c; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); }
+const BLOOMS = [['#fff0f5','#e8467c'],['#fff6d6','#f29f05'],['#f8eeff','#8e5bd9'],['#fff1e8','#f2684a'],['#fffaf0','#b9c4f5']].map((p, i) => sprite(i % 2 ? 9 : 7, ...p, 15));
+const SUN = sprite(17, '#f08a00', '#ffe45c', 27), LOTUS = sprite(0, '#fff4f8', '#f0629b', 0, true);
+function art(img, x, y, r, turn, squash) { g.save(); g.translate(x, y); g.rotate(turn); g.scale(1, squash || 1); g.drawImage(img, -r, -r, r * 2, r * 2); g.restore(); }
+function hill(base, amp, phase, top, bottom) {
+  const gr = g.createLinearGradient(0, base - amp, 0, H); gr.addColorStop(0, top); gr.addColorStop(1, bottom);
+  g.fillStyle = gr; g.beginPath(); g.moveTo(0, H);
+  for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, base - amp * (Math.sin(x / W * 5 + phase) * .6 + Math.sin(x / W * 13 + phase * 2) * .25));
+  g.lineTo(W, H); g.fill();
+}
+function glowAt(x, y, r, c) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c); gr.addColorStop(1, 'transparent'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+function butterfly(x, y, flap, c) {
+  g.save(); g.translate(x, y);
+  for (const side of [-1, 1]) { g.save(); g.scale(side * flap, 1); oval(10, -6, 12, 8, -.5, c); oval(7, 7, 8, 6, .6, '#ffd9ec'); oval(12, -7, 4, 3, -.5, '#fff8'); g.restore(); }
+  oval(0, 0, 2, 11, 0, '#2a1430'); g.restore();
+}
+const sunPos = () => [W * (.22 + .28 * ecl), H * ((.3 + .55 * t) * (1 - ecl) + .35 * ecl)];
+const moonPos = () => [W * (.78 - .28 * ecl), H * ((.82 - .6 * t) * (1 - ecl) + .35 * ecl)];
+
+function flower(f, now, sun) {
+  const grow = Math.max(0, Math.min(1, (now - f.born) / 1200)), sway = calm ? 0 : Math.sin(now / 900 + f.x * 20) * 5;
+  const x = f.x * W, y = f.y * H, r = f.r * grow * (1.7 + ecl * .5);
+  if (f.type === 'lotus') {
+    const open = .6 + .4 * Math.max(t, ecl);
+    glowAt(x, y - 8, r * 3, `rgba(255,140,200,${t * .45})`);
+    oval(x, y + 7, r * 2, r * .55, 0, '#1f7a62'); oval(x, y + 5, r * 1.6, r * .4, 0, '#2f9a76');
+    g.drawImage(LOTUS, x - r * 1.6 * open, y - r * 2.1, r * 3.2 * open, r * 3); return;
+  }
+  const hx = x + sway + (f.type === 'sun' ? (sun[0] - x) / W * 24 : 0), hy = y - f.h * grow;
+  g.strokeStyle = '#2c6e45'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x, (y + hy) / 2, hx, hy); g.stroke();
+  oval((x + hx) / 2 + 7, (y + hy) / 2 + 6, 10 * grow, 4 * grow, -.6, '#3f8f55');
+  if (f.type === 'sun') art(SUN, hx, hy, r * 1.35 * (1 - t * .25 + ecl * .25), sway / 60, .92);
+  else art(BLOOMS[f.k], hx, hy, r * (1 - t * .2 + ecl * .2), sway / 25 + f.x * 9, .9);
+}
+function add(x, y, type) { flowers.push({x:x / W, y:y / H, type, born:performance.now(), k:Math.floor(R() * 5), r:8 + R() * 7, h:20 + R() * 45}); if (flowers.length > 220) flowers.shift(); }
+
+function frame(now) {
+  t += (goal - t) * .05;
+  ecl += ((now < eclUntil ? 1 : 0) - ecl) * .03;
+  const night = Math.max(t, ecl), sun = sunPos(), moon = moonPos();
+  const lerp = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  const shade = (day, dusk, dark) => 'rgb(' + (night < .5 ? lerp(day, dusk, night * 2) : lerp(dusk, dark, night * 2 - 1)) + ')';
+  const sky = g.createLinearGradient(0, 0, 0, H * .72);
+  sky.addColorStop(0, shade([72,130,214], [52,38,104], [6,8,30]));
+  sky.addColorStop(.6, shade([150,200,242], [214,104,132], [28,26,72]));
+  sky.addColorStop(1, shade([255,228,190], [255,186,120], [88,62,118]));
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  for (const [x, y, s] of stars) { g.globalAlpha = night * (.55 + .45 * Math.sin(now / 600 + x * 90)); disc(x * W, y * H, s * .7, '#fff'); }
+  g.globalAlpha = 1;
+  glowAt(sun[0], sun[1], 190, 'rgba(255,214,120,.75)');
+  g.save(); g.translate(...sun); g.rotate(calm ? 0 : now / 9000); g.fillStyle = `rgba(255,236,180,${.16 * (1 - night)})`;
+  for (let i = 0; i < 14; i++) { g.rotate(6.283 / 14); g.beginPath(); g.moveTo(0, 0); g.lineTo(170, -10); g.lineTo(170, 10); g.fill(); }
+  g.restore();
+  disc(sun[0], sun[1], 36, '#fff1bd', 40);
+  glowAt(moon[0], moon[1], 120, `rgba(200,210,255,${.15 + night * .3})`);
+  disc(moon[0], moon[1], ecl > .5 ? 38 : 31, ecl > .5 ? '#0c0a20' : '#f2f0ff', 24);
+  if (ecl < .5) for (const [a, b, c] of [[-10,-8,7],[9,4,9],[-6,13,4],[12,-13,3]]) disc(moon[0] + a, moon[1] + b, c, '#c9c6e655');
+  if (ecl > .7) { glowAt(W / 2, H * .35, 160, 'rgba(255,190,80,.45)'); g.strokeStyle = '#ffe3a1'; g.lineWidth = 3; g.shadowColor = '#ffb703'; g.shadowBlur = 40; g.beginPath(); g.arc(W / 2, H * .35, 42 + Math.sin(now / 200) * 2, 0, 7); g.stroke(); g.shadowBlur = 0; }
+  for (let i = 0; i < 5; i++) { const x = ((now / (140 + i * 40) + i * 331) % (W + 400)) - 200; g.globalAlpha = .5 - night * .3; glowAt(x, H * (.1 + i * .07), 110, 'rgba(255,240,240,.55)'); }
+  g.globalAlpha = 1;
+  // constellation
+  if (linked) {
+    g.strokeStyle = '#ffe9a0'; g.lineWidth = 2; g.globalAlpha = night * (1 - ecl); g.beginPath();
+    for (let i = 0; i < linked; i++) g.lineTo(...starAt(i));
+    if (linked === 6) { g.closePath(); g.stroke(); g.globalAlpha *= .9; art(BLOOMS[0], W / 2, H * .36, Math.min(W, H) * .09, now / 4000); } else g.stroke();
+    g.globalAlpha = 1;
+  }
+  hill(H * .55, H * .07, 1, shade([130,156,206], [132,76,134], [44,38,86]), shade([90,120,170], [90,50,100], [24,22,54]));
+  hill(H * .63, H * .05, 4, shade([92,160,140], [110,62,104], [26,42,76]), shade([60,120,100], [60,38,70], [12,22,40]));
+  glowAt(W / 2, H * .66, W * .7, `rgba(255,225,215,${.3 - night * .2})`);
+  hill(H * .7, H * .03, 2, shade([96,170,100], [70,80,70], [20,52,58]), shade([40,100,64], [34,44,46], [8,22,32]));
+  // pond and reflections
+  g.fillStyle = mix([80,170,215], [12,24,60], night); g.fillRect(0, H * .8, W, H * .2);
+  for (let i = 0; i < 9; i++) {
+    const p = i < 5 ? [sun[0], '#ffe08a', 1 - night] : [moon[0], '#e6ecff', night];
+    g.globalAlpha = p[2] * .6; oval(p[0] + Math.sin(now / 300 + i) * 8, H * (.82 + (i % 5) * .03), 30 - (i % 5) * 4, 2, 0, p[1]);
+  }
+  g.globalAlpha = 1;
+  ripples = ripples.filter(r => (r.a -= .012) > 0);
+  for (const r of ripples) { r.s += 1.5; g.strokeStyle = `rgba(255,255,255,${r.a})`; g.lineWidth = 2; g.beginPath(); g.ellipse(r.x, r.y, Math.max(0, r.s), Math.max(0, r.s) * .35, 0, 0, 7); g.stroke(); }
+  for (const f of flowers) flower(f, now, sun);
+  g.globalAlpha = 1 - night;
+  for (const b of bees) {
+    b.x += (b.tx - b.x) * .012; b.y += (b.ty - b.y) * .012;
+    if (R() < .006) { const f = pick(flowers); b.tx = f.x; b.ty = f.y - f.h / H; }
+    butterfly(b.x * W, b.y * H, calm ? 1 : .35 + .65 * Math.abs(Math.sin(now / 110 + b.tx * 9)), '#f7709d');
+  }
+  g.globalAlpha = night;
+  for (const f of flies) disc(f.x * W + Math.sin(now / 900 + f.p) * 35, f.y * H + Math.cos(now / 700 + f.p) * 25, 2 + Math.sin(now / 250 + f.p), '#f6ff8a', 14);
+  g.globalAlpha = 1;
+  // petal storm
+  for (const p of petals) {
+    let x = p.x * W, y = p.y * H;
+    if (mouse) { const dx = mouse[0] - x, dy = mouse[1] - y, d = Math.hypot(dx, dy) || 1; if (d < 180) { p.vx += (dx - dy * 2) / d * .12; p.vy += (dy + dx * 2) / d * .12; } }
+    p.vx *= .96; p.vy *= .96; x += p.vx + .4 + Math.sin(now / 800 + p.s) * .5; y += p.vy + .7;
+    p.x = ((x + W) % W) / W; p.y = ((y + H) % H) / H;
+    oval(x, y, p.s, p.s * .55, now / 500 + p.s, p.c);
+  }
+  // show stars only at night, and announce mood changes
+  document.querySelectorAll('.star').forEach(s => s.hidden = night < .7 || ecl > .2 || linked === 6);
+  const m = t > .7 ? 'night' : t < .3 ? 'day' : mood;
+  if (m !== mood) { mood = m; say(TEXT[m]); }
+  requestAnimationFrame(frame);
+}
+
+// ===== Secret flowers and constellation stars =====
+function starAt(i) { const a = i / 6 * 6.283 - 1.57, r = Math.min(W, H) * .12; return [W / 2 + Math.cos(a) * r, H * .36 + Math.sin(a) * r]; }
+function button(cls, text, label) { const b = Object.assign(document.createElement('button'), {className: cls, textContent: text}); b.setAttribute('aria-label', label); $('#extras').append(b); return b; }
+['🌺','🌼','🌸','🌷'].forEach((e, i) => {
+  const b = button('secret', '', 'Secret flower ' + (i + 1));
+  b.style.backgroundImage = `url(${BLOOMS[i].toDataURL()})`;
+  b.style.cssText = `left:${14 + i * 24}%;top:${i % 2 ? 76 : 68}%`;
+  b.onclick = () => say(TEXT.secrets[i]);
+});
+for (let i = 0; i < 6; i++) button('star', '★', 'Star ' + (i + 1)).onclick = e => {
+  if (i !== linked) return;
+  e.target.style.opacity = .4;
+  if (++linked === 6) say(TEXT.stars);
+};
+
+// ===== Touch, slider, eclipse =====
+let taps = 0;
+cv.onpointerdown = e => {
+  const x = e.clientX, y = e.clientY;
+  mouse = [x, y];
+  drag = [sunPos(), moonPos()].some(p => Math.hypot(p[0] - x, p[1] - y) < 55);
+  if (drag) return;
+  for (const p of petals) { const dx = p.x * W - x, dy = p.y * H - y, d = Math.hypot(dx, dy) || 1; if (d < 150) { p.vx += dx / d * 9; p.vy += dy / d * 9; } }
+  if (y > H * .8) { ripples.push({x, y, s:5, a:1}, {x, y, s:-25, a:1}); say(pick(TEXT.pond)); }
+  else if (y > H * .55) { add(x, y + 30, taps % 4 ? 'bloom' : 'sun'); if (taps++ % 3 === 0) say(pick(TEXT.plant)); }
+};
+cv.onpointermove = e => {
+  mouse = [e.clientX, e.clientY];
+  if (drag) { const sunSide = e.clientX < W / 2, k = (e.clientY / H - .3) / .55; goal = Math.max(0, Math.min(1, sunSide ? k : 1 - k)); $('#time').value = goal; }
+};
+addEventListener('pointerup', () => { drag = false; mouse = null; });
+$('#time').oninput = e => goal = +e.target.value;
+$('#eclipse').onclick = () => {
+  eclUntil = performance.now() + 7000; say(TEXT.eclipse);
+  for (const f of flowers) f.born = performance.now();
+  for (const p of petals) { p.vx = (R() - .5) * 25; p.vy = (R() - .5) * 25; }
+};
+
+// ===== Music: bright by day, lullaby by night =====
+let ac, on = false, timer, n = 0;
+const DAY = [523,659,784,880,784,659,587,698], NIGHT = [392,330,262,330,349,294,247,294];
+function play() {
+  const late = t > .5, o = ac.createOscillator(), v = ac.createGain(), now = ac.currentTime, len = late ? 1.4 : .35;
+  o.type = late ? 'sine' : 'triangle'; o.frequency.value = (late ? NIGHT : DAY)[n++ % 8];
+  v.gain.setValueAtTime(.001, now); v.gain.linearRampToValueAtTime(.12, now + .03); v.gain.exponentialRampToValueAtTime(.001, now + len);
+  o.connect(v).connect(ac.destination);
+  const echo = ac.createDelay(), soft = ac.createGain(); echo.delayTime.value = .33; soft.gain.value = .35; v.connect(echo).connect(soft).connect(ac.destination); o.start(); o.stop(now + len);
+  timer = setTimeout(play, late ? 700 : 260);
+}
+$('#music').onclick = e => {
+  on = !on; clearTimeout(timer); $('#music').textContent = on ? '⏸ Pause' : '🎵 Music';
+  if (on) { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); play(); }
+};
+
+function size() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
+  document.querySelectorAll('.star').forEach((s, i) => { const [x, y] = starAt(i); s.style.left = x + 'px'; s.style.top = y + 'px'; });
+}
+addEventListener('resize', size);
+size();
+for (let x = 10; x < W; x += 24) add(x, H * (.66 + R() * .12), R() < .15 ? 'sun' : 'bloom');
+for (let i = 0; i < 5; i++) add(W * (.1 + i * .2), H * (.84 + R() * .05), 'lotus');
+$('#enter').onclick = () => { $('#intro').classList.add('gone'); if (!on) $('#music').click(); say(TEXT.hello); };
+requestAnimationFrame(frame);
+</script></body></html>
